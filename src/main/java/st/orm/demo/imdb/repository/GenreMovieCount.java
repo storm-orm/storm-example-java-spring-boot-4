@@ -1,5 +1,6 @@
 package st.orm.demo.imdb.repository;
 
+import st.orm.GenerateMetamodel;
 import st.orm.demo.imdb.model.Genre;
 
 /**
@@ -7,6 +8,7 @@ import st.orm.demo.imdb.model.Genre;
  * for the genre navigation bar on the home page. Not backed by a database
  * table or view, so it is a plain record — deliberately not a Data type.
  */
+@GenerateMetamodel
 public record GenreMovieCount(
         Genre genre,
         long movieCount
