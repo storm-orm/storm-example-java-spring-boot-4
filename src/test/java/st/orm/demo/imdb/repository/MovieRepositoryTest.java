@@ -142,13 +142,28 @@ class MovieRepositoryTest {
     }
 
     @Test
-    void findMovieSuggestionsMatchesATwoLetterWordAtTheStartOfAWord(ORMTemplate orm) {
+    void findMovieSuggestionsMatchesEveryWordAtTheStartOfAWord(ORMTemplate orm) {
         MovieRepository movieRepository = orm.repository(MovieRepository.class);
-        assertEquals(List.of("The Godfather"), suggestedTitles(movieRepository, "go"));
-        assertEquals(List.of("The Matrix", "The Matrix Reloaded"), suggestedTitles(movieRepository, "ma"));
-        // Inside a word it does not match: "at" is in Matrix, but starts no word.
-        assertEquals(List.of(), suggestedTitles(movieRepository, "at"));
-        // A word of one letter takes no part, so it suggests nothing.
+        assertEquals(List.of("The Matrix", "The Matrix Reloaded"), suggestedTitles(movieRepository, "mat"));
+        assertEquals(List.of("The Matrix Reloaded"), suggestedTitles(movieRepository, "mat rel"));
+        // Inside a word it does not match: "atrix" is in Matrix, but starts no word.
+        assertEquals(List.of(), suggestedTitles(movieRepository, "atrix"));
+        // The credited names match too: "kea" starts Keanu.
+        assertEquals(List.of("The Matrix", "The Matrix Reloaded"), suggestedTitles(movieRepository, "kea"));
+    }
+
+    @Test
+    void findMovieSuggestionsMatchesAQueryOfShortWordsAsTheStartOfATitle(ORMTemplate orm) {
+        MovieRepository movieRepository = orm.repository(MovieRepository.class);
+        assertEquals(List.of("Pulp Fiction"), suggestedTitles(movieRepository, "pu"));
+        // "the" is ignored as a word, yet keeps its place in the start of the title.
+        assertEquals(List.of("The Godfather"), suggestedTitles(movieRepository, "the go"));
+        // "go" and "ma" start a word of a title, not the title.
+        assertEquals(List.of(), suggestedTitles(movieRepository, "go"));
+        assertEquals(List.of(), suggestedTitles(movieRepository, "ma"));
+        // The credited names take no part until a word reaches three letters.
+        assertEquals(List.of(), suggestedTitles(movieRepository, "ke"));
+        // One letter, or no letter at all, suggests nothing.
         assertEquals(List.of(), suggestedTitles(movieRepository, "m"));
         assertEquals(List.of(), suggestedTitles(movieRepository, "  "));
     }

@@ -1,6 +1,8 @@
 package st.orm.demo.imdb.repository;
 
 import static java.lang.StringTemplate.RAW;
+import static st.orm.Match.anywhere;
+import static st.orm.Match.wordStart;
 import static st.orm.Operator.EQUALS;
 import static st.orm.Operator.EQUALS_IGNORE_CASE;
 import static st.orm.Operator.IS_NOT_NULL;
@@ -36,16 +38,20 @@ public interface MovieRepository extends EntityRepository<Movie, String> {
      * "leon" finds Léon, "matrix reloaded" finds The Matrix Reloaded,
      * "fabuleux destin" finds Amélie and "matrix keanu" finds both Matrix
      * movies; a quoted phrase counts as one word, and % or _ match
-     * themselves. The database removes the accents from the titles, the names
-     * and the query alike ({@link SearchText#folded}), through the expression
-     * its trigram indexes are built on.
-     * The credits are a semi-join: they filter the movies without adding rows,
+     * themselves. A query of words under three letters, which match too many
+     * rows anywhere, matches the start of a title instead, so "up" finds Up;
+     * once a word reaches three letters, a shorter one is tested only on the
+     * movies it found. The database removes the accents from the titles, the
+     * names and the query alike ({@link SearchText#folded}), through the
+     * expression its trigram indexes are built on.
+     * The credits are a semi-join: they supply matches without adding rows,
      * so each movie comes back once without a DISTINCT, each word may match a
      * different credit, and a movie without credits is still found by its
      * title. The condition on the join limits the credits to leads and
      * directors, which the partial index of V1 holds, so a fragment as common
      * as "rob" reads a few thousand index entries instead of every credit of
-     * every Robert.
+     * every Robert. The names take no part until a word reaches three letters
+     * (withoutFallback), so a short query reads no credits at all.
      * The results are ranked as the suggestions are: a title equal to the
      * query first, a title starting with it next, then the rest. Scroll
      * follows the ranks, so the scrollable orders each rank, by the vote
@@ -59,7 +65,11 @@ public interface MovieRepository extends EntityRepository<Movie, String> {
         return select()
                 .innerJoin(Rating.class).on(Movie.class)
                 .semiJoin(Principal.class).on(Movie.class, MovieRepository::leadOrDirector)
-                .where(it -> it.search(title, folded(Movie_.primaryTitle), folded(Movie_.originalTitle), folded(Principal_.person.primaryName)))
+                .where(it -> it.search(
+                        title,
+                        anywhere(folded(Movie_.primaryTitle)),
+                        anywhere(folded(Movie_.originalTitle)),
+                        anywhere(folded(Principal_.person.primaryName)).withoutFallback()))
                 .orderFirst(it -> titleEquals(it, title))
                 .orderFirst(it -> titleStartsWith(it, title))
                 .narrow(Movie.class)
@@ -68,28 +78,35 @@ public interface MovieRepository extends EntityRepository<Movie, String> {
 
     /**
      * Movie suggestions for the search auto-complete, matched and ranked as
-     * {@link #searchMovies} matches and ranks them: a title equal to the query
-     * first and a title starting with it next, so "napoleon" puts Napoleon
-     * above the more popular Napoleon Dynamite, and both above the Leonardo
-     * DiCaprio movies "leon" also finds; within each rank the vote count
-     * orders them, so well-known movies surface first. The rank is computed
-     * over the matched rows only, which the sort reads anyway. The box
-     * queries on every keystroke, so it uses suggest rather than search:
-     * every statement it renders is served by the trigram indexes of V1. A
-     * word of three letters or more matches anywhere and a word of two at
-     * the start of a word, so "up" suggests Up and in "de niro" "niro"
-     * matches anywhere and "de" at the start of a word. A word of one
-     * letter takes no part, and neither do the {@link #TITLE_NOISE}
-     * words, so "the god" suggests what "god" does, ranked by the whole
-     * query, which puts The Godfather first. An input with no word left,
-     * such as "a" or "the", suggests nothing.
+     * {@link #searchMovies} ranks them: a title equal to the query first and
+     * a title starting with it next, so "napoleon" puts Napoleon above the
+     * more popular Napoleon Dynamite; within each rank the vote count orders
+     * them, so well-known movies surface first. The rank is computed over the
+     * matched rows only, which the sort reads anyway. The box queries on
+     * every keystroke, so it uses suggest rather than search: every word
+     * matches at the start of a word, so "god" suggests The Godfather and
+     * "leon" Léon and the Leonardo DiCaprio movies, but not Napoleon, which
+     * the search page finds. Every statement it renders is served by the
+     * trigram indexes of V1. A query of words under three letters matches the
+     * start of a title, so "up" suggests Up, and reads no credits; once a
+     * word reaches three letters, a shorter one is tested only on the movies
+     * it found, so in "de niro" "niro" finds the movies and "de" narrows
+     * them. The {@link #TITLE_NOISE} words take no part, so "the god"
+     * suggests what "god" does, ranked by the whole query, which puts The
+     * Godfather first. An input of one letter, or of noise words alone such
+     * as "the", suggests nothing.
      */
     default List<Movie> findMovieSuggestions(String query, int limit) {
         String title = searchText(query);
         return select()
                 .innerJoin(Rating.class).on(Movie.class)
                 .semiJoin(Principal.class).on(Movie.class, MovieRepository::leadOrDirector)
-                .where(it -> it.suggest(title, TITLE_NOISE, folded(Movie_.primaryTitle), folded(Movie_.originalTitle), folded(Principal_.person.primaryName)))
+                .where(it -> it.suggest(
+                        title,
+                        TITLE_NOISE,
+                        wordStart(folded(Movie_.primaryTitle)),
+                        wordStart(folded(Movie_.originalTitle)),
+                        wordStart(folded(Principal_.person.primaryName)).withoutFallback()))
                 .orderFirst(it -> titleEquals(it, title))
                 .orderFirst(it -> titleStartsWith(it, title))
                 .orderByDescending(Rating_.voteCount)

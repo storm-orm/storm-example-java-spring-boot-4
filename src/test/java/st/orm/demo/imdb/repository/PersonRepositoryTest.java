@@ -28,23 +28,35 @@ class PersonRepositoryTest {
     }
 
     @Test
-    void findNameSuggestionsOrdersByName(ORMTemplate orm, SqlCapture capture) {
+    void findNameSuggestionsRanksANameStartingWithTheQueryFirstThenByName(ORMTemplate orm, SqlCapture capture) {
         PersonRepository personRepository = orm.repository(PersonRepository.class);
         List<Person> suggestions = capture.execute(() ->
-                personRepository.findNameSuggestions("ree", 10));
+                personRepository.findNameSuggestions("rob", 10));
         TestSupport.printStatements(capture, "findNameSuggestions");
-        assertEquals(List.of("Keanu Reeves", "Morgan Freeman"),
+        assertEquals(1, capture.count(Operation.SELECT));
+        assertEquals(List.of("Robert De Niro", "Robin Wright", "Tim Robbins"),
                 suggestions.stream().map(Person::primaryName).toList());
     }
 
     @Test
-    void findNameSuggestionsMatchesATwoLetterWordAtTheStartOfAWord(ORMTemplate orm) {
+    void findNameSuggestionsMatchesEveryWordAtTheStartOfAWord(ORMTemplate orm) {
         PersonRepository personRepository = orm.repository(PersonRepository.class);
-        // "fr" starts the second word of Morgan Freeman's name.
-        assertEquals(List.of("Morgan Freeman"), suggestedNames(personRepository, "fr"));
-        // "an" is in Keanu and Morgan, but starts no word.
-        assertEquals(List.of(), suggestedNames(personRepository, "an"));
-        // A word of one letter takes no part, so it suggests nothing.
+        // "free" starts the second word of Morgan Freeman's name; "ree" starts no word of it.
+        assertEquals(List.of("Morgan Freeman"), suggestedNames(personRepository, "free"));
+        assertEquals(List.of("Keanu Reeves"), suggestedNames(personRepository, "ree"));
+        // "niro" finds the name and "de", shorter than three letters, narrows it.
+        assertEquals(List.of("Robert De Niro"), suggestedNames(personRepository, "de niro"));
+        assertEquals(List.of(), suggestedNames(personRepository, "al niro"));
+    }
+
+    @Test
+    void findNameSuggestionsMatchesAQueryOfShortWordsAsTheStartOfTheName(ORMTemplate orm) {
+        PersonRepository personRepository = orm.repository(PersonRepository.class);
+        assertEquals(List.of("Keanu Reeves"), suggestedNames(personRepository, "ke"));
+        assertEquals(List.of("Al Pacino"), suggestedNames(personRepository, "al pa"));
+        // "fr" starts the second word of Morgan Freeman's name, not the name.
+        assertEquals(List.of(), suggestedNames(personRepository, "fr"));
+        // One letter suggests nothing.
         assertEquals(List.of(), suggestedNames(personRepository, "k"));
     }
 
