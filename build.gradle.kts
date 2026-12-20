@@ -3,10 +3,10 @@ import org.springframework.boot.gradle.plugin.SpringBootPlugin
 plugins {
     java
     id("org.springframework.boot") version "4.1.0"
-    // The Storm plugin imports the BOM, adds storm-java21 and storm-core, wires the
-    // metamodel annotation processor, and enables the preview flags that Storm's Java
-    // String Templates (JEP 430) require on compile, test, and run (BootRun included).
-    id("st.orm") version "1.16.1"
+    // The Storm plugin imports the BOM, adds storm-java and storm-core, and wires the
+    // metamodel annotation processor and the compiler plugin that turns sql("...")
+    // templates into SQL text and bind values at compile time.
+    id("st.orm") version "1.17.0"
 }
 
 group = "st.orm.demo"
@@ -53,9 +53,6 @@ dependencies {
     testImplementation("com.microsoft.playwright:playwright:1.61.0")
 }
 
-// Storm's Java API is built on JDK String Templates (JEP 430), a Java 21
-// preview feature — the toolchain is pinned to Java 21 above, and the Storm
-// plugin enables preview features for every compile, test, and run task.
 tasks.withType<Test>().configureEach {
     testLogging {
         events("passed", "failed", "skipped")

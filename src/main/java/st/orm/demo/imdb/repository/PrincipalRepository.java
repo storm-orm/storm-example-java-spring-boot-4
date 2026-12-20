@@ -1,6 +1,6 @@
 package st.orm.demo.imdb.repository;
 
-import static java.lang.StringTemplate.RAW;
+import static st.orm.template.Templates.sql;
 import static st.orm.Operator.IN;
 import static st.orm.Operator.NOT_EQUALS;
 
@@ -30,7 +30,7 @@ public interface PrincipalRepository extends EntityRepository<Principal, Princip
      * needs is the one the rating join already asks for.
      */
     default List<FilmographyEntry> findFilmography(Person person) {
-        return select(FilmographyEntry.class, RAW."\{Principal.class}, \{Movie.class}, \{Rating_.averageRating}")
+        return select(FilmographyEntry.class, sql("${Principal.class}, ${Movie.class}, ${Rating_.averageRating}"))
                 .innerJoin(Rating.class).on(Movie.class)
                 .where(Principal_.person, person)
                 .orderByDescending(Rating_.averageRating)
@@ -39,7 +39,7 @@ public interface PrincipalRepository extends EntityRepository<Principal, Princip
 
     /** Movie count and average rating across a person's filmography. */
     default PersonStatistics findStatistics(Person person) {
-        return select(PersonStatistics.class, RAW."COUNT(*), AVG(\{Rating_.averageRating})")
+        return select(PersonStatistics.class, sql("COUNT(*), AVG(${Rating_.averageRating})"))
                 .innerJoin(Rating.class).on(Movie.class)
                 .where(Principal_.person, person)
                 .getSingleResult();
@@ -51,21 +51,21 @@ public interface PrincipalRepository extends EntityRepository<Principal, Princip
      * which turns a self-join into a straightforward aggregation.
      */
     default List<RelatedMovie> findMoviesSharingCast(List<Person> castMembers, Movie excludedMovie, int limit) {
-        return select(RelatedMovie.class, RAW."\{Movie.class}, COUNT(*)")
+        return select(RelatedMovie.class, sql("${Movie.class}, COUNT(*)"))
                 .where(predicate -> predicate.where(Principal_.person, IN, castMembers)
                         .and(predicate.where(Principal_.movie, NOT_EQUALS, excludedMovie)))
                 .groupBy(Principal_.movie)
-                .orderByDescending(RAW."COUNT(*)")
+                .orderByDescending(sql("COUNT(*)"))
                 .limit(limit)
                 .getResultList();
     }
 
     /** Most prolific actors for the statistics page: COUNT + ORDER BY. */
     default List<ProlificActor> findMostProlificActors(int limit) {
-        return select(ProlificActor.class, RAW."\{Person.class}, COUNT(*)")
+        return select(ProlificActor.class, sql("${Person.class}, COUNT(*)"))
                 .where(Principal_.category, IN, List.of("actor", "actress"))
                 .groupBy(Principal_.person)
-                .orderByDescending(RAW."COUNT(*)")
+                .orderByDescending(sql("COUNT(*)"))
                 .limit(limit)
                 .getResultList();
     }

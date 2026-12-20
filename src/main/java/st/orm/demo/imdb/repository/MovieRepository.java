@@ -1,6 +1,6 @@
 package st.orm.demo.imdb.repository;
 
-import static java.lang.StringTemplate.RAW;
+import static st.orm.template.Templates.sql;
 import static st.orm.Operator.IS_NOT_NULL;
 
 import java.util.List;
@@ -16,10 +16,10 @@ public interface MovieRepository extends EntityRepository<Movie, String> {
      * still with metamodel column references.
      */
     default List<DecadeMovieCount> countMoviesPerDecade() {
-        return select(DecadeMovieCount.class, RAW."(\{Movie_.startYear} / 10) * 10, COUNT(*)")
+        return select(DecadeMovieCount.class, sql("(${Movie_.startYear} / 10) * 10, COUNT(*)"))
                 .where(Movie_.startYear, IS_NOT_NULL)
-                .groupBy(RAW."(\{Movie_.startYear} / 10) * 10")
-                .orderBy(RAW."(\{Movie_.startYear} / 10) * 10")
+                .groupBy(sql("(${Movie_.startYear} / 10) * 10"))
+                .orderBy(sql("(${Movie_.startYear} / 10) * 10"))
                 .getResultList();
     }
 }
