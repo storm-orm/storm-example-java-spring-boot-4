@@ -13,39 +13,26 @@ persistence context.
 ## Stack
 
 - Java 21, Spring Boot 4.1 (WebMVC + Thymeleaf, virtual threads enabled)
-- Storm ORM (`storm-spring-boot-starter` + `storm-java21`) with the
-  annotation-processor metamodel generator and `RAW` SQL string templates
+- Storm ORM (`storm-spring-boot-starter` + `storm-java`) with the
+  annotation-processor metamodel generator and `sql(...)` SQL templates
 - PostgreSQL 17 (Docker Compose) with Flyway migrations
 - Jackson (`storm-jackson3`) for the JSON APIs and cache values, including
   Storm's `Ref` serialization
 - JUnit 5 + `storm-test` on H2 for repository tests, Playwright for interface tests
 
-## Java 21 preview features
+## SQL templates
 
-Storm's Java API builds SQL with **JDK String Templates** (JEP 430), a
-_preview_ feature that shipped in Java 21 and 22 and was then withdrawn. The
-project therefore pins the toolchain to **Java 21 specifically** and enables
-preview features everywhere: `--enable-preview` is wired into every
-`JavaCompile` task, every `Test` task, and `bootRun` in `build.gradle.kts`. The
-app must be built and run on a Java 21 JDK; later JDKs no longer have the
-feature. The `RAW."... \{expression} ..."` syntax you see in the repositories is
-that preview feature in action; the interpolated `\{...}` values are separated
-from the SQL fragments at compile time, so the templates are injection-safe by
-construction.
-
-String templates were withdrawn for a redesign, not abandoned: Project Amber is
-reworking the feature, and a revised proposal is expected to return to the JDK.
-Storm deliberately ships String Template support today rather than waiting:
-the Java API is production-ready, and its template syntax will track the
-redesigned feature as it lands. Once string templates return to the JDK as a
-stable feature, the Java API moves front and center alongside Kotlin, without
-preview flags or a version pin. Everything else in this example (entities,
-repositories, the metamodel, transactions) is stable Java and unaffected by
-the preview status.
+Where a query needs SQL the query builder does not cover, the repositories write
+it with `sql(...)`: a string literal is SQL text, and every `${expression}` in it
+is a value, a table or a metamodel path. Storm's compiler plugin, which the Storm
+Gradle plugin puts on the annotation processor path, rewrites each call at compile
+time into its SQL text and its values, so the values are always bound as
+parameters and the templates are injection-safe by construction. It runs on any
+JDK from 21 up, without preview flags.
 
 ## Running the application
 
-Prerequisites: JDK 21 and Docker.
+Prerequisites: JDK 21 or later, and Docker.
 
 ```bash
 # 1. Start PostgreSQL
@@ -105,7 +92,7 @@ Each part of the app demonstrates a Storm feature:
 - **Repositories** (`repository/`): `EntityRepository` interfaces with default
   methods using the type-safe QueryBuilder and generated metamodel
   (`Movie_.startYear`, `Principal_.person`). Aggregations return plain records;
-  computed expressions use `RAW` SQL string templates with metamodel references.
+  computed expressions use `sql(...)` templates with metamodel references.
 - **Transactions** (`service/`): Storm's programmatic `transaction(...)` API
   at the service level, with `TransactionOptions` for the read-only request
   boundaries. `MovieService.viewMovie` is the one declarative `@Transactional`

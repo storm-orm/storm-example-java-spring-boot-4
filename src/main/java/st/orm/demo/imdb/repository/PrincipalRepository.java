@@ -1,6 +1,7 @@
 package st.orm.demo.imdb.repository;
 
-import static java.lang.StringTemplate.RAW;
+import static st.orm.template.Templates.sql;
+import static st.orm.Operator.EQUALS;
 import static st.orm.Operator.IN;
 import static st.orm.Operator.NOT_EQUALS;
 
@@ -23,7 +24,7 @@ public interface PrincipalRepository extends EntityRepository<Principal, Princip
     /** The cast and crew of a movie in IMDB billing order. */
     default List<Principal> findCast(Movie movie) {
         return select()
-                .where(Principal_.movie, movie)
+                .where(Principal_.movie, EQUALS, movie)
                 .orderBy(Principal_.ordering)
                 .getResultList();
     }
@@ -34,18 +35,18 @@ public interface PrincipalRepository extends EntityRepository<Principal, Princip
      * needs is the one the rating join already asks for.
      */
     default List<FilmographyEntry> findFilmography(Person person) {
-        return select(FilmographyEntry.class, RAW."\{Principal.class}, \{Movie.class}, \{Rating_.averageRating}")
+        return select(FilmographyEntry.class, sql("${Principal.class}, ${Movie.class}, ${Rating_.averageRating}"))
                 .innerJoin(Rating.class).on(Movie.class)
-                .where(Principal_.person, person)
+                .where(Principal_.person, EQUALS, person)
                 .orderByDescending(Rating_.averageRating)
                 .getResultList();
     }
 
     /** Movie count and average rating across a person's filmography. */
     default PersonStatistics findStatistics(Person person) {
-        return select(PersonStatistics.class, RAW."COUNT(*), AVG(\{Rating_.averageRating})")
+        return select(PersonStatistics.class, sql("COUNT(*), AVG(${Rating_.averageRating})"))
                 .innerJoin(Rating.class).on(Movie.class)
-                .where(Principal_.person, person)
+                .where(Principal_.person, EQUALS, person)
                 .getSingleResult();
     }
 
@@ -55,11 +56,11 @@ public interface PrincipalRepository extends EntityRepository<Principal, Princip
      * which turns a self-join into a straightforward aggregation.
      */
     default List<RelatedMovie> findMoviesSharingCast(List<Person> castMembers, Movie excludedMovie, int limit) {
-        return select(RelatedMovie.class, RAW."\{Movie.class}, COUNT(*)")
+        return select(RelatedMovie.class, sql("${Movie.class}, COUNT(*)"))
                 .where(predicate -> predicate.where(Principal_.person, IN, castMembers)
                         .and(predicate.where(Principal_.movie, NOT_EQUALS, excludedMovie)))
                 .groupBy(Principal_.movie)
-                .orderByDescending(RAW."COUNT(*)")
+                .orderByDescending(sql("COUNT(*)"))
                 .limit(limit)
                 .getResultList();
     }
@@ -75,10 +76,10 @@ public interface PrincipalRepository extends EntityRepository<Principal, Princip
      * to keep the order of the counts.
      */
     default List<ProlificActor> findMostProlificActors(int limit) {
-        List<ActingCreditCount> counts = select(ActingCreditCount.class, RAW."\{Principal_.person}, COUNT(*)")
+        List<ActingCreditCount> counts = select(ActingCreditCount.class, sql("${Principal_.person}, COUNT(*)"))
                 .where(Principal_.category, IN, List.of("actor", "actress"))
                 .groupBy(Principal_.person)
-                .orderByDescending(RAW."COUNT(*)")
+                .orderByDescending(sql("COUNT(*)"))
                 .limit(limit)
                 .getResultList();
         Map<Ref<Person>, Person> people = orm().entity(Person.class)

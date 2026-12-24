@@ -1,6 +1,7 @@
 package st.orm.demo.imdb.repository;
 
-import static java.lang.StringTemplate.RAW;
+import static st.orm.Operator.EQUALS;
+import static st.orm.template.Templates.sql;
 
 import java.util.List;
 import st.orm.demo.imdb.model.Genre;
@@ -17,7 +18,7 @@ public interface MovieGenreRepository extends EntityRepository<MovieGenre, Movie
     /** The genres of a single movie, for the movie detail page. */
     default List<Genre> findGenres(Movie movie) {
         return select(Genre.class)
-                .where(MovieGenre_.movie, movie)
+                .where(MovieGenre_.movie, EQUALS, movie)
                 .orderBy(MovieGenre_.genre.name)
                 .getResultList();
     }
@@ -28,11 +29,11 @@ public interface MovieGenreRepository extends EntityRepository<MovieGenre, Movie
      * The aggregate expressions live in templates; everything else is code.
      */
     default List<GenreRatingStatistics> findGenreRatingStatistics(int minimumMovieCount, int limit) {
-        return select(GenreRatingStatistics.class, RAW."\{Genre.class}, AVG(\{Rating_.averageRating}), COUNT(*)")
+        return select(GenreRatingStatistics.class, sql("${Genre.class}, AVG(${Rating_.averageRating}), COUNT(*)"))
                 .innerJoin(Rating.class).on(Movie.class)
                 .groupBy(MovieGenre_.genre)
-                .having(RAW."COUNT(*) >= \{minimumMovieCount}")
-                .orderByDescending(RAW."AVG(\{Rating_.averageRating})")
+                .having(sql("COUNT(*) >= ${minimumMovieCount}"))
+                .orderByDescending(sql("AVG(${Rating_.averageRating})"))
                 .limit(limit)
                 .getResultList();
     }

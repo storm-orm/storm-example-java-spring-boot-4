@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import st.orm.Ref;
 import st.orm.demo.imdb.model.Movie;
 import st.orm.demo.imdb.model.MovieView;
+import st.orm.demo.imdb.model.MovieView_;
 import st.orm.demo.imdb.model.Person;
 import st.orm.demo.imdb.model.Principal;
 import st.orm.demo.imdb.repository.MovieGenreRepository;
@@ -63,7 +64,7 @@ public class MovieService {
         if (movie == null) {
             return null;
         }
-        movieViewRepository.insert(new MovieView(movie, Instant.now()));
+        movieViewRepository.insert(MovieView_.builder().movie(movie).viewedAt(Instant.now()).build());
 
         List<CastCredit> cast = castCredits(principalRepository.findCast(movie));
         List<Person> castMembers = cast.stream().map(CastCredit::person).toList();

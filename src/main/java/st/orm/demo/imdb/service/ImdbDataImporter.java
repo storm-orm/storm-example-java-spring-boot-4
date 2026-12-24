@@ -37,12 +37,17 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 import st.orm.AcceptAdvice;
 import st.orm.demo.imdb.model.Genre;
+import st.orm.demo.imdb.model.Genre_;
 import st.orm.demo.imdb.model.Movie;
 import st.orm.demo.imdb.model.MovieGenre;
 import st.orm.demo.imdb.model.MovieView;
+import st.orm.demo.imdb.model.MovieView_;
+import st.orm.demo.imdb.model.Movie_;
 import st.orm.demo.imdb.model.Person;
+import st.orm.demo.imdb.model.Person_;
 import st.orm.demo.imdb.model.Principal;
 import st.orm.demo.imdb.model.Rating;
+import st.orm.demo.imdb.model.Rating_;
 import st.orm.demo.imdb.repository.GenreRepository;
 import st.orm.demo.imdb.repository.MovieGenreRepository;
 import st.orm.demo.imdb.repository.MovieRepository;
@@ -195,7 +200,13 @@ public class ImdbDataImporter implements ApplicationRunner {
                 if (!NULL_VALUE.equals(fields[8])) {
                     genreNamesByMovieId.put(titleId, List.of(fields[8].split(",")));
                 }
-                Movie movie = new Movie(titleId, fields[2], fields[3], parseIntOrNull(fields[5]), parseIntOrNull(fields[7]));
+                Movie movie = Movie_.builder()
+                        .id(titleId)
+                        .primaryTitle(fields[2])
+                        .originalTitle(fields[3])
+                        .startYear(parseIntOrNull(fields[5]))
+                        .runtimeMinutes(parseIntOrNull(fields[7]))
+                        .build();
                 moviesById.put(movie.id(), movie);
                 return movie;
             }).filter(Objects::nonNull);
@@ -218,7 +229,7 @@ public class ImdbDataImporter implements ApplicationRunner {
                 .collect(Collectors.toCollection(TreeSet::new));
         // One shared instance per name: key propagation correlates by instance identity.
         Map<String, Genre> genresByName = genreNames.stream()
-                .collect(Collectors.toMap(Function.identity(), Genre::new));
+                .collect(Collectors.toMap(Function.identity(), name -> Genre_.builder().name(name).build()));
         List<MovieGenre> movieGenres = genreNamesByMovieId.entrySet().stream()
                 .flatMap(entry -> {
                     Movie movie = moviesById.get(entry.getKey());
@@ -271,7 +282,12 @@ public class ImdbDataImporter implements ApplicationRunner {
                     return null;
                 }
                 String[] fields = line.split("\t", -1);
-                Person person = new Person(personId, fields[1], parseIntOrNull(fields[2]), parseIntOrNull(fields[3]));
+                Person person = Person_.builder()
+                        .id(personId)
+                        .primaryName(fields[1])
+                        .birthYear(parseIntOrNull(fields[2]))
+                        .deathYear(parseIntOrNull(fields[3]))
+                        .build();
                 personsById.put(person.id(), person);
                 return person;
             }).filter(Objects::nonNull);
@@ -301,7 +317,11 @@ public class ImdbDataImporter implements ApplicationRunner {
     private void importRatings(Map<String, Movie> moviesById, Map<String, RatingRow> qualifyingRatings) {
         Stream<Rating> ratings = moviesById.values().stream().map(movie -> {
             RatingRow ratingRow = qualifyingRatings.get(movie.id());
-            return new Rating(movie, ratingRow.averageRating(), ratingRow.voteCount());
+            return Rating_.builder()
+                    .movie(movie)
+                    .averageRating(ratingRow.averageRating())
+                    .voteCount(ratingRow.voteCount())
+                    .build();
         });
         ratingRepository.insert(ratings, INSERT_BATCH_SIZE);
         logger.info("Imported {} ratings.", moviesById.size());
@@ -316,7 +336,7 @@ public class ImdbDataImporter implements ApplicationRunner {
         if (theMatrix == null) {
             return;
         }
-        movieViewRepository.insert(new MovieView(theMatrix, Instant.now()));
+        movieViewRepository.insert(MovieView_.builder().movie(theMatrix).viewedAt(Instant.now()).build());
         logger.info("Seeded an initial view for '{}' as the featured movie.", theMatrix.primaryTitle());
     }
 

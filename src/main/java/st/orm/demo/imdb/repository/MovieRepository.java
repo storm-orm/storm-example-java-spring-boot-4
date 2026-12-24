@@ -1,6 +1,5 @@
 package st.orm.demo.imdb.repository;
 
-import static java.lang.StringTemplate.RAW;
 import static st.orm.Match.anywhere;
 import static st.orm.Match.wordStart;
 import static st.orm.Operator.EQUALS;
@@ -10,6 +9,7 @@ import static st.orm.Operator.LESS_THAN_OR_EQUAL;
 import static st.orm.Operator.STARTS_WITH_IGNORE_CASE;
 import static st.orm.demo.imdb.repository.SearchText.folded;
 import static st.orm.demo.imdb.repository.SearchText.searchText;
+import static st.orm.template.Templates.sql;
 
 import java.util.List;
 import java.util.Set;
@@ -127,7 +127,7 @@ public interface MovieRepository extends EntityRepository<Movie, String> {
         return select()
                 .semiJoin(MovieGenre.class).on(Movie.class)
                 .innerJoin(Rating.class).on(Movie.class)
-                .where(MovieGenre_.genre, genre)
+                .where(MovieGenre_.genre, EQUALS, genre)
                 .narrow(Movie.class)
                 .scroll(scrollable);
     }
@@ -138,10 +138,10 @@ public interface MovieRepository extends EntityRepository<Movie, String> {
      * still with metamodel column references.
      */
     default List<DecadeMovieCount> countMoviesPerDecade() {
-        return select(DecadeMovieCount.class, RAW."(\{Movie_.startYear} / 10) * 10, COUNT(*)")
+        return select(DecadeMovieCount.class, sql("(${Movie_.startYear} / 10) * 10, COUNT(*)"))
                 .where(Movie_.startYear, IS_NOT_NULL)
-                .groupBy(RAW."(\{Movie_.startYear} / 10) * 10")
-                .orderBy(RAW."(\{Movie_.startYear} / 10) * 10")
+                .groupBy(sql("(${Movie_.startYear} / 10) * 10"))
+                .orderBy(sql("(${Movie_.startYear} / 10) * 10"))
                 .getResultList();
     }
 

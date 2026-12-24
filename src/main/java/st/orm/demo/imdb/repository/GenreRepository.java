@@ -1,6 +1,6 @@
 package st.orm.demo.imdb.repository;
 
-import static java.lang.StringTemplate.RAW;
+import static st.orm.template.Templates.sql;
 
 import java.util.List;
 import java.util.Optional;
@@ -26,7 +26,7 @@ public interface GenreRepository extends EntityRepository<Genre, Integer> {
      * template; the join, grouping, and ordering stay in code.
      */
     default List<GenreMovieCount> findGenresWithMovieCounts() {
-        return select(GenreMovieCount.class, RAW."\{Genre.class}, COUNT(*)")
+        return select(GenreMovieCount.class, sql("${Genre.class}, COUNT(*)"))
                 .innerJoin(MovieGenre.class).on(Genre.class)
                 .groupBy(Genre_.id)
                 .orderBy(Genre_.name)
